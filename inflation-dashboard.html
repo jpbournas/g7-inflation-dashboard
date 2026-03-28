@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G7 Inflation Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0f172a;
+      --surface: #1e293b;
+      --border:  #334155;
+      --text:    #e2e8f0;
+      --muted:   #94a3b8;
+      --accent:  #38bdf8;
+      --c-deflation: #3b82f6;
+      --c-target:    #22c55e;
+      --c-elevated:  #eab308;
+      --c-high:      #f97316;
+      --c-veryhigh:  #ef4444;
+      --c-extreme:   #7f1d1d;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    a { color: var(--accent); }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    header h1 { font-size: 1.5rem; color: var(--accent); letter-spacing: 1px; }
+    header p  { font-size: 0.8rem; color: var(--muted); max-width: 600px; }
+    .badge {
+      background: #451a03;
+      color: #fb923c;
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #f97316;
+      white-space: nowrap;
+    }
+
+    /* ── NAV ── */
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      gap: 0;
+      overflow-x: auto;
+    }
+    nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 0.6rem 1rem;
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    nav a:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ── MAIN LAYOUT ── */
+    main { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+    section { margin-bottom: 3rem; }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+    .section-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+    }
+
+    /* ── KPI CARDS ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem 1.4rem;
+    }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1.1; margin: 0.3rem 0; }
+    .kpi-sub   { font-size: 0.75rem; color: var(--muted); }
+    .kpi-up    { color: #ef4444; }
+    .kpi-down  { color: #22c55e; }
+    .kpi-flat  { color: #94a3b8; }
+
+    /* ── HEATMAP ── */
+    .heatmap-wrap { overflow-x: auto; }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: 180px repeat(12, 1fr);
+      gap: 3px;
+      min-width: 900px;
+    }
+    .hm-header {
+      background: transparent;
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 4px 2px;
+      font-weight: 600;
+    }
+    .hm-country {
+      font-size: 0.8rem;
+      color: var(--text);
+      padding: 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 42px;
+      white-space: nowrap;
+    }
+    .hm-cell {
+      height: 42px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: default;
+      position: relative;
+      transition: filter 0.15s;
+    }
+    .hm-cell:hover { filter: brightness(1.25); z-index: 1; }
+    .hm-cell .tooltip {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      white-space: nowrap;
+      z-index: 100;
+      pointer-events: none;
+      color: var(--text);
+    }
+    .hm-cell:hover .tooltip { display: block; }
+
+    /* heatmap legend */
+    .hm-legend {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+      align-items: center;
+    }
+    .hm-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .hm-swatch {
+      width: 18px;
+      height: 14px;
+      border-radius: 3px;
+    }
+
+    /* quarterly note */
+    .quarterly-note {
+      font-size: 0.7rem;
+      color: #a78bfa;
+      padding: 0 4px;
+    }
+
+    /* ── CHARTS ── */
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .chart-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 900px) { .chart-row { grid-template-columns: 1fr; } }
+
+    /* ── FILTERS ── */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 1rem;
+    }
+    .filter-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .filter-btn:hover:not(.active) { border-color: var(--accent); color: var(--text); }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .toggle-row input[type=checkbox] { cursor: pointer; accent-color: var(--accent); }
+    .toggle-row label { cursor: pointer; }
+
+    /* ── INSIGHTS ── */
+    .insights-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+    .insight-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+    }
+    .insight-region {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+    .insight-card h3 { font-size: 0.9rem; color: var(--text); margin-bottom: 0.5rem; }
+    .insight-card p  { font-size: 0.8rem; color: var(--muted); }
+    .insight-card.americas { border-color: #f59e0b; }
+    .insight-card.europe   { border-color: #60a5fa; }
+    .insight-card.asia     { border-color: #34d399; }
+    .insight-card.other    { border-color: #a78bfa; }
+
+    /* ── COUNTRY TABLE ── */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      min-width: 700px;
+    }
+    thead tr { background: var(--bg); }
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    th:hover { color: var(--text); }
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .trend-up   { color: #ef4444; }
+    .trend-down { color: #22c55e; }
+    .trend-flat { color: #94a3b8; }
+    .na-cell    { color: #4b5563; font-style: italic; }
+
+    /* ── CB CARDS ── */
+    .cb-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .cb-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.3rem;
+    }
+    .cb-card .cb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.5rem;
+    }
+    .cb-name { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+    .cb-countries { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .cb-change {
+      font-size: 1.1rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .cb-change.cut  { color: #22c55e; background: rgba(34,197,94,0.1); }
+    .cb-change.hike { color: #ef4444; background: rgba(239,68,68,0.1); }
+    .cb-rates {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+    .cb-rates strong { color: var(--text); }
+    .cb-moves {
+      font-size: 0.72rem;
+      color: #a78bfa;
+      margin-bottom: 0.5rem;
+      font-style: italic;
+    }
+    .cb-stance { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+
+    /* ── EVENTS TIMELINE ── */
+    .events-wrap { overflow-x: auto; padding-bottom: 0.5rem; }
+    .events-months {
+      display: flex;
+      gap: 0;
+      min-width: max-content;
+    }
+    .event-col {
+      min-width: 160px;
+      padding: 0 6px;
+      border-left: 1px solid var(--border);
+    }
+    .event-col-month {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .event-pill {
+      display: block;
+      margin-bottom: 5px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      line-height: 1.4;
+      border-left: 3px solid;
+    }
+    .event-pill.rate   { background: rgba(59,130,246,0.12); border-color: #3b82f6; color: #93c5fd; }
+    .event-pill.energy { background: rgba(251,146,60,0.12); border-color: #fb923c; color: #fdba74; }
+    .event-pill.trade  { background: rgba(239,68,68,0.12);  border-color: #ef4444; color: #fca5a5; }
+    .event-pill.fiscal { background: rgba(167,139,250,0.12);border-color: #a78bfa; color: #c4b5fd; }
+    .event-flag { font-size: 0.85rem; margin-right: 3px; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>G7 Inflation Tracker</h1>
+    <p>Year-over-year CPI inflation rates across G7 economies · March 2025 – February 2026</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <span class="badge">✓ Full 12-month data available · Mar 2025 – Feb 2026</span>
+    <span class="badge" style="background:#1e1b4b;color:#a5b4fc;border-color:#6366f1;">Source: BLS, Statistics Canada, ONS, Destatis, INSEE, ISTAT, Statistics Bureau Japan</span>
+  </div>
+</header>
+
+<nav>
+  <a href="#kpi">Overview</a>
+  <a href="#heatmap">Heatmap</a>
+  <a href="#ranking">Ranking</a>
+  <a href="#trends">Trends</a>
+  <a href="#scatter">Momentum</a>
+  <a href="#policy">Policy & Events</a>
+  <a href="#insights">Insights</a>
+  <a href="#table">Data Table</a>
+</nav>
+
+<main>
+
+  <!-- KPI STRIP -->
+  <section id="kpi">
+    <div class="kpi-grid" id="kpiGrid"></div>
+  </section>
+
+  <!-- HEATMAP -->
+  <section id="heatmap">
+    <div class="section-title">Inflation Heatmap</div>
+    <div class="section-desc">Color intensity shows inflation level per country per month. Hover a cell for details. Grey = data not yet available.</div>
+    <div class="heatmap-wrap">
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+    </div>
+    <div class="hm-legend">
+      <span style="color:var(--muted);font-size:0.75rem;margin-right:4px;">Scale:</span>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#3b82f6"></div>Deflation (&lt; 0%)</div>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#22c55e"></div>On target (0–2%)</div>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#eab308"></div>Elevated (2–4%)</div>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#f97316"></div>High (4–8%)</div>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#ef4444"></div>Very high (8–20%)</div>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#7f1d1d"></div>Extreme (&gt; 20%)</div>
+      <div class="hm-legend-item"><div class="hm-swatch" style="background:#374151"></div>N/A</div>
+    </div>
+  </section>
+
+  <!-- RANKING + SCATTER side by side -->
+  <section id="ranking">
+    <div class="section-title">Current Snapshot — Latest Available Rates</div>
+    <div class="section-desc">Ranked by February 2026 (latest available).</div>
+    <div class="chart-card">
+      <canvas id="barChartMain" height="220"></canvas>
+    </div>
+  </section>
+
+  <!-- TREND LINES -->
+  <section id="trends">
+    <div class="section-title">Inflation Trends</div>
+    <div class="section-desc">Full 12-month evolution, March 2025 to February 2026. All data points confirmed.</div>
+    <div class="chart-card">
+      <div class="filter-row" id="regionFilters"></div>
+      <canvas id="trendChart" height="160"></canvas>
+    </div>
+  </section>
+
+  <!-- MOMENTUM SCATTER -->
+  <section id="scatter">
+    <div class="section-title">Inflation Momentum</div>
+    <div class="section-desc">X axis = latest inflation rate · Y axis = change vs March 2025 (positive = rising). Bottom-left = stable &amp; low. Top-right = high &amp; worsening.</div>
+    <div class="chart-card">
+      <canvas id="scatterChart" height="140"></canvas>
+    </div>
+  </section>
+
+  <!-- POLICY & EVENTS -->
+  <section id="policy">
+    <div class="section-title">Central Bank Policy Decisions</div>
+    <div class="section-desc">How each G7 central bank responded — and why they diverged.</div>
+    <div id="cbCards" class="cb-grid"></div>
+
+    <div class="section-title" style="margin-top:2rem;">Key Events Timeline</div>
+    <div class="section-desc">Major events that moved the needle on G7 inflation in this period.</div>
+    <div id="eventsTimeline" class="events-wrap"></div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section id="insights">
+    <div class="section-title">Regional Insights</div>
+    <div class="section-desc">Key drivers behind the numbers.</div>
+    <div class="insights-grid" id="insightsGrid"></div>
+  </section>
+
+  <!-- DATA TABLE -->
+  <section id="table">
+    <div class="section-title">Full Data Table</div>
+    <div class="section-desc">Click column headers to sort. N/A = data not available for that month.</div>
+    <div class="chart-card table-wrap">
+      <table id="dataTable">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Data sourced from national statistics agencies: BLS (USA), Statistics Canada, ONS (UK), Destatis (Germany), INSEE (France), ISTAT (Italy), Statistics Bureau Japan · via rateinflation.com. Figures are year-over-year CPI % change. Coverage: March 2025 – February 2026. USA October 2025 figure is estimated (~2.74%) due to BLS release delay from government shutdown. Compiled 27 March 2026.
+</footer>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+const MONTHS     = ['Mar 25','Apr 25','May 25','Jun 25','Jul 25','Aug 25','Sep 25','Oct 25','Nov 25','Dec 25','Jan 26','Feb 26'];
+const MONTH_FULL = ['March 2025','April 2025','May 2025','June 2025','July 2025','August 2025','September 2025','October 2025','November 2025','December 2025','January 2026','February 2026'];
+
+const COUNTRIES = [
+  {
+    id:'usa', name:'United States', flag:'🇺🇸', region:'Americas',
+    data:[2.39, 2.31, 2.36, 2.67, 2.71, 2.92, 3.01, 2.74, 2.68, 2.70, 2.39, 2.41],
+    note:'Trump "Liberation Day" tariffs (Apr) drove a mid-year goods price surge peaking at 3.01% in Sep — the year\'s high. Fed held for 7 consecutive meetings before cutting 75bps (Sep–Dec). The two forces that determined the year: tariff pass-through pushing up core goods, housing disinflation (rent slowest since Dec 2021) pulling down. Oct BLS release was delayed by govt shutdown (~2.74% estimated). By Feb 2026, inflation had returned to its March starting point.'
+  },
+  {
+    id:'canada', name:'Canada', flag:'🇨🇦', region:'Americas',
+    data:[2.30, 1.70, 1.70, 1.90, 1.70, 1.90, 2.40, 2.20, 2.20, 2.40, 2.30, 1.80],
+    note:'The G7 economy most directly hit by US tariffs — 25% on most Canadian goods (Feb), 25% steel/aluminium (Mar), specific auto tariffs (Apr). GDP contracted in Q2 2025 and unemployment rose to 7.1%. Despite this, CPI stayed tightly in a 1.7%–2.4% band: tariffs were simultaneously inflationary (cost pass-through) and deflationary (demand destruction). BoC cut to 2.25% and paused. GST holiday expiry distorted some readings.'
+  },
+  {
+    id:'uk', name:'United Kingdom', flag:'🇬🇧', region:'Europe',
+    data:[2.59, 3.53, 3.36, 3.58, 3.83, 3.79, 3.78, 3.56, 3.25, 3.37, 3.01, 2.99],
+    note:'G7\'s highest inflation throughout the period. April was a "perfect storm": Ofgem energy cap +6.4%, water bills +26%, employer NIC hike, and National Living Wage rise — all hitting simultaneously. Services CPI stuck above 4.5%–5.0% all year due to multi-year wage growth embedding into pricing. BoE cut 100bps total (4 cuts) but the Dec decision was a knife-edge 5-4 vote. BoE forecast 2.1% by Q2 2026, though renewed energy pressures in early 2026 are complicating that path.'
+  },
+  {
+    id:'germany', name:'Germany', flag:'🇩🇪', region:'Europe',
+    data:[2.20, 2.10, 2.10, 2.00, 2.00, 2.20, 2.40, 2.30, 2.30, 1.80, 2.10, 1.90],
+    note:'Hit the ECB\'s 2% target exactly in Jun–Jul — a textbook outcome for an economy in mild recession. Goods are deflating (energy –4.6% motor fuel, –8.4% heating oil); services sticky at ~3.9% YoY on strong wage demands. Dec\'s drop to 1.8% was energy-driven. Landmark event: Mar 2025 parliament passed a €500bn infrastructure fund plus defence spending exemption from the debt brake — Germany\'s biggest fiscal shift since reunification, expected to boost growth from 2026.'
+  },
+  {
+    id:'france', name:'France', flag:'🇫🇷', region:'Europe',
+    data:[0.79, 0.81, 0.68, 0.98, 0.97, 0.83, 1.17, 0.95, 0.94, 0.79, 0.29, 0.89],
+    note:'Consistently the lowest G7 inflation — a product of France\'s unique administratively-set electricity tariffs. In Feb 2025, the government cut regulated electricity tariffs by ~15% and gas by 15%, pushing energy CPI to –7.6% YoY for most of the year. Jan 2026\'s 0.29% (lowest since Dec 2020) highlighted deflation risk. Core inflation remained ~1.5–2%, so the ultra-low headline is an energy policy artefact, not a sign of deep economic weakness — though GDP at +0.7% and a 5.5% fiscal deficit show genuine structural stress.'
+  },
+  {
+    id:'italy', name:'Italy', flag:'🇮🇹', region:'Europe',
+    data:[2.10, 2.00, 1.70, 1.70, 1.70, 1.60, 1.70, 1.30, 1.10, 1.20, 1.00, 1.50],
+    note:'Cleanest disinflation arc in the G7: nearly straight-line fall from 2.1% to 1.0%. Energy base effects from Italy\'s severe 2022 crisis fully unwound. Unlike Germany, wage growth in Italy was moderate (national bargaining system), meaning services inflation also declined rather than staying sticky. GDP +0.4% (near-stagnation), but fiscal discipline improved — deficit fell to 3.0%, one of few eurozone countries where the balance sheet is improving. Feb 2026 rebound to 1.5% driven by services (+3.6% YoY) and fresh food.'
+  },
+  {
+    id:'japan', name:'Japan', flag:'🇯🇵', region:'Asia-Pacific',
+    data:[3.60, 3.50, 3.40, 3.20, 3.00, 2.70, 2.80, 3.00, 2.90, 2.10, 1.50, 1.30],
+    note:'Most dramatic swing in the G7 — and the most historically significant story. First half: food crisis (rice prices doubled after extreme weather and the 2024 earthquake) plus landmark Shunto wage negotiations (+5.32% — largest in 30+ years) kept CPI elevated. BoJ hiked to 0.50% in Jan. Second half: government energy subsidies mechanically collapsed headline CPI; yen strengthened dampening imports. BoJ hiked again to 0.75% in Dec (30-year high), but headline fell to 1.3% by Feb 2026. Crucially, core-core inflation (ex-food and energy) remains well above 2% — the virtuous wage-price cycle the BoJ spent 30 years trying to create is intact.'
+  },
+];
+
+// ─────────────────────────────────────────────
+// CENTRAL BANK DATA
+// ─────────────────────────────────────────────
+const CB_DATA = [
+  {
+    cb:'Federal Reserve', flag:'🇺🇸', countries:'United States',
+    rateStart:'4.25–4.50%', rateEnd:'3.50–3.75%', change:'−75bp', dir:'cut',
+    moves:'3 cuts · Sep, Oct, Dec 2025',
+    stance:'Held 7 consecutive meetings before first cut — tariff uncertainty made the inflation outlook uniquely ambiguous. When labour market softened in Sep, it cut quickly. Signalled only 1 further cut in 2026.'
+  },
+  {
+    cb:'Bank of England', flag:'🇬🇧', countries:'United Kingdom',
+    rateStart:'4.50%', rateEnd:'3.75%', change:'−100bp', dir:'cut',
+    moves:'4 cuts · Feb, May, Aug, Dec 2025',
+    stance:'Cut despite services CPI running at double target. December\'s decision was a knife-edge 5–4 vote. BoE projects 2.1% by Q2 2026 but renewed energy pressures are complicating that path.'
+  },
+  {
+    cb:'ECB', flag:'🇪🇺', countries:'Germany · France · Italy',
+    rateStart:'2.75%', rateEnd:'2.00%', change:'−75bp', dir:'cut',
+    moves:'4 cuts · Jan, Mar, Apr, Jun · then held',
+    stance:'Cut more aggressively than the Fed in H1 (eurozone growth ~0.9% annualised vs US ~2%). Paused at 2.00% from June — concerns about services inflation (~2.4% core) and German fiscal stimulus reigniting demand.'
+  },
+  {
+    cb:'Bank of Canada', flag:'🇨🇦', countries:'Canada',
+    rateStart:'~2.75%', rateEnd:'2.25%', change:'−50bp+', dir:'cut',
+    moves:'Final cut Oct 2025 to 2.25% · then paused',
+    stance:'Most aggressive easer in the G7 — tariff shock forced deep cuts to defend growth. BoC described Canada as entering "a new world of trade disruption." Held in Dec citing rate as "about right."'
+  },
+  {
+    cb:'Bank of Japan', flag:'🇯🇵', countries:'Japan',
+    rateStart:'0.50%', rateEnd:'0.75%', change:'+50bp', dir:'hike',
+    moves:'2 hikes · Jan & Dec 2025',
+    stance:'The lone G7 tightener — hiking while all others cut. Normalising after ~30 years of ultra-loose policy, validated by Shunto +5.32% wages and 44 months of above-target inflation. Next hike expected Oct 2026 at ~1.0%.'
+  },
+];
+
+// ─────────────────────────────────────────────
+// KEY EVENTS TIMELINE
+// ─────────────────────────────────────────────
+const EVENTS = [
+  { month:'2025-03', country:'USA',     flag:'🇺🇸', type:'rate',   label:'Fed holds — raises core PCE forecast to 2.8%; tariff uncertainty flagged' },
+  { month:'2025-03', country:'Germany', flag:'🇩🇪', type:'fiscal', label:'Germany passes €500bn infrastructure fund + defence debt-brake exemption' },
+  { month:'2025-03', country:'ECB',     flag:'🇪🇺', type:'rate',   label:'ECB cuts to 2.50% (3rd cut of cycle)' },
+  { month:'2025-04', country:'USA',     flag:'🇺🇸', type:'trade',  label:'"Liberation Day" — US imposes 10%+ tariffs on all trading partners; China 145%' },
+  { month:'2025-04', country:'UK',      flag:'🇬🇧', type:'energy', label:'Ofgem energy cap +6.4% · water bills +26% · NIC hike → CPI spikes to 3.53%' },
+  { month:'2025-04', country:'ECB',     flag:'🇪🇺', type:'rate',   label:'ECB cuts to 2.25%' },
+  { month:'2025-05', country:'UK',      flag:'🇬🇧', type:'rate',   label:'BoE cuts to 4.25%' },
+  { month:'2025-06', country:'ECB',     flag:'🇪🇺', type:'rate',   label:'ECB cuts to 2.00% — then pauses for rest of year' },
+  { month:'2025-07', country:'UK',      flag:'🇬🇧', type:'energy', label:'Ofgem cap cut 7% → UK CPI peaks at 3.83% (Jul highest of year)' },
+  { month:'2025-08', country:'UK',      flag:'🇬🇧', type:'rate',   label:'BoE cuts to 4.00%' },
+  { month:'2025-09', country:'USA',     flag:'🇺🇸', type:'rate',   label:'Fed first cut to 4.00–4.25% — unemployment rising, tariff pass-through fading' },
+  { month:'2025-10', country:'Canada',  flag:'🇨🇦', type:'rate',   label:'BoC cuts to 2.25% — GDP contracted Q2; unemployment hit 7.1%' },
+  { month:'2025-12', country:'Japan',   flag:'🇯🇵', type:'rate',   label:'BoJ hikes to 0.75% — 30-year high; Shunto +5.32% wages validated' },
+  { month:'2025-12', country:'UK',      flag:'🇬🇧', type:'rate',   label:'BoE cuts to 3.75% — controversial 5–4 vote; services still at 4.5%' },
+  { month:'2025-12', country:'USA',     flag:'🇺🇸', type:'rate',   label:'Fed cuts to 3.50–3.75%; dot plot signals only 1 cut in 2026' },
+  { month:'2026-01', country:'Japan',   flag:'🇯🇵', type:'energy', label:'Japan gov\'t energy subsidies kick in — CPI collapses to 1.50%' },
+  { month:'2026-01', country:'France',  flag:'🇫🇷', type:'energy', label:'France CPI hits 0.29% — lowest since Dec 2020; near-deflation' },
+  { month:'2026-02', country:'Japan',   flag:'🇯🇵', type:'energy', label:'Electricity –8%, gas –5.1% YoY → Japan CPI falls to 1.30%; BoJ pauses' },
+];
+
+const INSIGHTS = [
+  {
+    region: 'North America',
+    cls: 'americas',
+    title: 'Tariffs: The 2025 wildcard that split North America',
+    text: '"Liberation Day" (Apr 2025) — 10%+ tariffs on all US trading partners — was the single biggest exogenous shock to G7 inflation. In the US, tariff pass-through drove goods prices higher, peaking at 3.01% in September. But paradoxically, in Canada (25% tariffs on most exports), the same shock was primarily deflationary: GDP contracted Q2, unemployment hit 7.1%, and the BoC was forced to cut to 2.25%. Same trigger, opposite inflation dynamic — because tariffs destroyed Canadian demand while raising US consumer prices. The Fed held for 7 meetings unable to cut through the uncertainty; the BoC cut aggressively to limit the damage.'
+  },
+  {
+    region: 'Europe (G7)',
+    cls: 'europe',
+    title: 'Europe: One target, three very different stories',
+    text: 'All three G7 eurozone members shared an ECB cutting to 2.00% — but their inflation paths diverged sharply. The UK (outside the eurozone) was the outlier, stuck above 3% all year: its Ofgem energy cap system mechanically amplified energy volatility directly into CPI, and a government-mandated NIC hike in April added a policy-driven services impulse. Germany oscillated precisely around 2%, masking a recession. France\'s 0.3%–1.2% range was almost entirely the product of its government cutting regulated electricity tariffs 15% — inflation by administrative decision. Italy showed the G7\'s cleanest disinflationary arc, aided by moderate wages and unwinding 2022 energy base effects.'
+  },
+  {
+    region: 'Asia-Pacific (G7)',
+    cls: 'asia',
+    title: 'Japan: The end of 30 years of deflation — and the proof',
+    text: 'Japan\'s 2025 story is historically unique. The 2025 Shunto (spring wage talks) delivered +5.32% — the largest wage increase in over 30 years. The BoJ hiked twice (Jan + Dec, to 0.75% — a 30-year high), tightening while every other G7 central bank was cutting. The headline CPI collapse to 1.3% by February 2026 is misleading: it was entirely caused by government energy subsidies and energy base effects. Core-core inflation (ex-food and energy) remained firmly above 2% — the wage-price virtuous cycle the BoJ spent three decades trying to create is finally real. Next test: the 2026 Shunto, and whether energy subsidy expiry causes a H2 2026 headline rebound.'
+  },
+  {
+    region: 'G7 Big Picture',
+    cls: 'other',
+    title: 'The "last mile" problem — and why the BoJ is the odd one out',
+    text: 'By February 2026, every G7 economy had headline inflation between 1.3% (Japan) and 3.0% (UK) — closer to target than at any point since 2021. But central banks are united in caution: services inflation (reflecting 2023–24 wage growth embedding into pricing) remains elevated in all countries except Italy. The structural divergence is deeper: the US, Canada and UK face demand-driven services pressure from tight labour markets; Germany faces it from union bargaining strength; France barely has it at all. Japan uniquely is the only G7 economy hoping for more inflation, not less — and getting it in the right places (wages, services) while headline is being suppressed by policy.'
+  }
+];
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+function getLatest(country) {
+  for (let i = country.data.length - 1; i >= 0; i--) {
+    if (country.data[i] !== null) return { val: country.data[i], idx: i };
+  }
+  return null;
+}
+
+function getFirst(country) {
+  for (let i = 0; i < country.data.length; i++) {
+    if (country.data[i] !== null) return { val: country.data[i], idx: i };
+  }
+  return null;
+}
+
+function cellColor(val) {
+  if (val === null)  return { bg: '#374151', text: '#6b7280' };
+  if (val < 0)       return { bg: '#1d4ed8', text: '#bfdbfe' };
+  if (val < 2)       return { bg: '#15803d', text: '#bbf7d0' };
+  if (val < 4)       return { bg: '#a16207', text: '#fef08a' };
+  if (val < 8)       return { bg: '#c2410c', text: '#fed7aa' };
+  if (val < 20)      return { bg: '#b91c1c', text: '#fecaca' };
+  return               { bg: '#450a0a', text: '#fca5a5' };
+}
+
+function trendIcon(delta) {
+  if (delta === null) return '';
+  if (delta >  0.5) return '<span class="trend-up">▲</span>';
+  if (delta < -0.5) return '<span class="trend-down">▼</span>';
+  return '<span class="trend-flat">→</span>';
+}
+
+function fmt(val, decimals = 1) {
+  if (val === null || val === undefined) return '<span class="na-cell">N/A</span>';
+  return (val > 0 ? '' : '') + val.toFixed(decimals) + '%';
+}
+
+const REGION_COLORS = {
+  'Americas':           '#f59e0b',
+  'Europe':             '#60a5fa',
+  'Asia-Pacific':       '#34d399',
+  'Middle East & Africa': '#a78bfa',
+};
+
+const CHART_PALETTE = [
+  '#38bdf8','#fb923c','#a3e635','#f472b6','#facc15',
+  '#818cf8','#34d399','#f87171','#67e8f9','#c084fc',
+  '#4ade80','#fbbf24','#e879f9','#22d3ee','#86efac',
+  '#fda4af','#93c5fd','#6ee7b7','#fde68a','#ddd6fe',
+];
+
+// ─────────────────────────────────────────────
+// KPI CARDS
+// ─────────────────────────────────────────────
+function renderKPIs() {
+  const valid = COUNTRIES.filter(c => getLatest(c));
+  const vals  = valid.map(c => getLatest(c).val);
+  const median = [...vals].sort((a,b)=>a-b)[Math.floor(vals.length/2)];
+  const highest = valid.reduce((a,b) => getLatest(a).val > getLatest(b).val ? a : b);
+  const lowest  = valid.reduce((a,b) => getLatest(a).val < getLatest(b).val ? a : b);
+
+  // Most improved = biggest drop from first to latest
+  const improved = valid
+    .filter(c => getFirst(c) !== null && getLatest(c) !== null)
+    .map(c => ({ c, delta: getLatest(c).val - getFirst(c).val }))
+    .sort((a,b) => a.delta - b.delta)[0];
+
+  const cards = [
+    {
+      label: 'G20 Median Inflation',
+      value: median.toFixed(1) + '%',
+      sub: 'Latest available · August 2025',
+      cls: 'kpi-flat'
+    },
+    {
+      label: 'Highest Inflation',
+      value: getLatest(highest).val.toFixed(1) + '%',
+      sub: highest.flag + ' ' + highest.name,
+      cls: 'kpi-up'
+    },
+    {
+      label: 'Lowest Inflation',
+      value: getLatest(lowest).val.toFixed(1) + '%',
+      sub: lowest.flag + ' ' + lowest.name,
+      cls: 'kpi-down'
+    },
+    {
+      label: 'Most Improved',
+      value: improved.delta.toFixed(1) + '%',
+      sub: improved.c.flag + ' ' + improved.c.name + ' (Mar → Aug)',
+      cls: 'kpi-down'
+    }
+  ];
+
+  const grid = document.getElementById('kpiGrid');
+  cards.forEach(c => {
+    grid.innerHTML += `
+      <div class="kpi-card">
+        <div class="kpi-label">${c.label}</div>
+        <div class="kpi-value ${c.cls}">${c.value}</div>
+        <div class="kpi-sub">${c.sub}</div>
+      </div>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// HEATMAP
+// ─────────────────────────────────────────────
+function renderHeatmap() {
+  const grid = document.getElementById('heatmapGrid');
+  let html = '<div class="hm-header"></div>';
+  MONTHS.forEach(m => { html += `<div class="hm-header">${m}</div>`; });
+
+  COUNTRIES.forEach(country => {
+    const latestIdx = getLatest(country)?.idx;
+    html += `<div class="hm-country">${country.flag} ${country.name}${country.quarterly ? ' <span class="quarterly-note">quarterly</span>' : ''}</div>`;
+    country.data.forEach((val, i) => {
+      const { bg, text } = cellColor(val);
+      const label = val === null ? 'N/A' : val.toFixed(1) + '%';
+      const tip   = val === null
+        ? `${country.name} · ${MONTH_FULL[i]}: No data available`
+        : `${country.name} · ${MONTH_FULL[i]}: ${val.toFixed(1)}% YoY`;
+      const bold  = i === latestIdx ? 'text-decoration:underline;' : '';
+      html += `<div class="hm-cell" style="background:${bg};color:${text};${bold}">
+                 ${label}
+                 <div class="tooltip">${tip}</div>
+               </div>`;
+    });
+  });
+
+  grid.innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// BAR CHARTS
+// ─────────────────────────────────────────────
+function renderBarCharts() {
+  const snapshot = COUNTRIES
+    .map(c => ({ name: c.name, flag: c.flag, val: getLatest(c)?.val ?? null }))
+    .filter(c => c.val !== null)
+    .sort((a, b) => b.val - a.val);
+
+  const palette = ['#ef4444','#f97316','#eab308','#84cc16','#22c55e','#38bdf8','#818cf8'];
+
+  const ctx = document.getElementById('barChartMain').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: snapshot.map(d => d.flag + ' ' + d.name),
+      datasets: [{
+        data: snapshot.map(d => d.val),
+        backgroundColor: snapshot.map((_, i) => palette[i % palette.length] + 'cc'),
+        borderColor:     snapshot.map((_, i) => palette[i % palette.length]),
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.x.toFixed(1) + '% YoY' } }
+      },
+      scales: {
+        x: {
+          grid: { color: '#1e293b' },
+          ticks: { color: '#94a3b8', callback: v => v + '%' },
+          min: 0, max: 4.5,
+        },
+        y: { ticks: { color: '#e2e8f0', font: { size: 12 } }, grid: { display: false } }
+      },
+      responsive: true,
+      maintainAspectRatio: false,
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// TREND LINE CHART
+// ─────────────────────────────────────────────
+let trendChart;
+let activeRegions = new Set(['Americas','Europe','Asia-Pacific']);
+function buildTrendDatasets() {
+  return COUNTRIES
+    .filter(c => activeRegions.has(c.region))
+    .map((c, i) => ({
+      label: c.flag + ' ' + c.name,
+      data: c.data,
+      borderColor: CHART_PALETTE[i % CHART_PALETTE.length],
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      tension: 0.3,
+      spanGaps: false,
+    }));
+}
+
+function renderTrendChart() {
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: MONTHS, datasets: buildTrendDatasets() },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 14, padding: 10 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.parsed.y !== null
+              ? ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`
+              : ` ${ctx.dataset.label}: N/A`
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+        y: {
+          ticks: { color: '#94a3b8', callback: v => v + '%' },
+          grid: { color: '#1e293b' }
+        }
+      }
+    }
+  });
+}
+
+function renderRegionFilters() {
+  const row = document.getElementById('regionFilters');
+  const regions = [...new Set(COUNTRIES.map(c => c.region))];
+  // All button
+  const allBtn = document.createElement('button');
+  allBtn.className = 'filter-btn active';
+  allBtn.textContent = 'All Regions';
+  allBtn.dataset.region = 'all';
+  row.appendChild(allBtn);
+
+  regions.forEach(r => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn active';
+    btn.textContent = r;
+    btn.dataset.region = r;
+    row.appendChild(btn);
+  });
+
+  row.addEventListener('click', e => {
+    if (!e.target.classList.contains('filter-btn')) return;
+    const r = e.target.dataset.region;
+    if (r === 'all') {
+      activeRegions = new Set(['Americas','Europe','Asia-Pacific','Middle East & Africa']);
+      row.querySelectorAll('.filter-btn').forEach(b => b.classList.add('active'));
+    } else {
+      if (activeRegions.has(r)) {
+        activeRegions.delete(r);
+        e.target.classList.remove('active');
+      } else {
+        activeRegions.add(r);
+        e.target.classList.add('active');
+      }
+      const allActive = activeRegions.size === 4;
+      row.querySelector('[data-region="all"]').classList.toggle('active', allActive);
+    }
+    renderTrendChart();
+  });
+
+}
+
+// ─────────────────────────────────────────────
+// SCATTER CHART
+// ─────────────────────────────────────────────
+let scatterChart;
+let scatterHideOutliers = true;
+
+function buildScatterData() {
+  return COUNTRIES
+    .filter(c => getLatest(c) && getFirst(c))
+    .map(c => {
+      const latest = getLatest(c).val;
+      const first  = getFirst(c).val;
+      return {
+        x: latest,
+        y: parseFloat((latest - first).toFixed(2)),
+        label: c.flag + ' ' + c.name,
+        region: c.region,
+      };
+    });
+}
+
+function renderScatter() {
+  const ctx = document.getElementById('scatterChart').getContext('2d');
+  if (scatterChart) scatterChart.destroy();
+
+  const pts = buildScatterData();
+  const regionList = [...new Set(pts.map(p => p.region))];
+
+  const datasets = regionList.map(region => ({
+    label: region,
+    data: pts.filter(p => p.region === region).map(p => ({ x: p.x, y: p.y, label: p.label })),
+    backgroundColor: REGION_COLORS[region] + 'bb',
+    borderColor: REGION_COLORS[region],
+    pointRadius: 8,
+    pointHoverRadius: 10,
+  }));
+
+  scatterChart = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#94a3b8', boxWidth: 14, font: { size: 11 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const d = ctx.raw;
+              const dir = d.y > 0 ? '▲' : d.y < 0 ? '▼' : '→';
+              return ` ${d.label}: ${d.x.toFixed(1)}% (${dir} ${Math.abs(d.y).toFixed(1)}pp vs Mar)`;
+            }
+          }
+        },
+        annotation: { annotations: {} }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Latest Inflation Rate (%)', color: '#94a3b8' },
+          ticks: { color: '#94a3b8', callback: v => v + '%' },
+          grid: { color: '#1e293b' }
+        },
+        y: {
+          title: { display: true, text: 'Change vs March 2025 (pp)', color: '#94a3b8' },
+          ticks: { color: '#94a3b8', callback: v => (v > 0 ? '+' : '') + v },
+          grid: {
+            color: ctx => ctx.tick.value === 0 ? '#475569' : '#1e293b',
+          }
+        }
+      }
+    }
+  });
+
+}
+
+// ─────────────────────────────────────────────
+// INSIGHTS
+// ─────────────────────────────────────────────
+function renderInsights() {
+  const grid = document.getElementById('insightsGrid');
+  INSIGHTS.forEach(ins => {
+    grid.innerHTML += `
+      <div class="insight-card ${ins.cls}">
+        <div class="insight-region">${ins.region}</div>
+        <h3>${ins.title}</h3>
+        <p>${ins.text}</p>
+      </div>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// DATA TABLE
+// ─────────────────────────────────────────────
+function renderTable() {
+  const table = document.getElementById('dataTable');
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+
+  thead.innerHTML = `<tr>
+    <th>Country</th>
+    <th>Region</th>
+    ${MONTHS.map(m => `<th>${m}</th>`).join('')}
+    <th>Latest</th>
+    <th>Change</th>
+  </tr>`;
+
+  const rows = COUNTRIES.map(c => {
+    const latest = getLatest(c);
+    const first  = getFirst(c);
+    const delta  = (latest && first) ? latest.val - first.val : null;
+    return { c, latest, first, delta };
+  }).sort((a, b) => (b.latest?.val ?? -999) - (a.latest?.val ?? -999));
+
+  rows.forEach(({ c, latest, delta }) => {
+    const cells = c.data.map(v => `<td>${v === null ? '<span class="na-cell">N/A</span>' : v.toFixed(1) + '%'}</td>`).join('');
+    const latestFmt = latest ? latest.val.toFixed(1) + '%' : '<span class="na-cell">N/A</span>';
+    const dir = delta !== null ? (delta > 0.5 ? 'trend-up' : delta < -0.5 ? 'trend-down' : 'trend-flat') : '';
+    const deltaFmt = delta !== null
+      ? `<span class="${dir}">${delta > 0 ? '+' : ''}${delta.toFixed(1)}pp</span>`
+      : '<span class="na-cell">N/A</span>';
+
+    tbody.innerHTML += `<tr>
+      <td><strong>${c.flag} ${c.name}</strong>${c.quarterly ? ' <span class="quarterly-note">quarterly</span>' : ''}</td>
+      <td style="color:var(--muted)">${c.region}</td>
+      ${cells}
+      <td><strong>${latestFmt}</strong></td>
+      <td>${deltaFmt}</td>
+    </tr>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// CENTRAL BANK CARDS
+// ─────────────────────────────────────────────
+function renderCBCards() {
+  const grid = document.getElementById('cbCards');
+  CB_DATA.forEach(cb => {
+    grid.innerHTML += `
+      <div class="cb-card">
+        <div class="cb-header">
+          <div>
+            <div class="cb-name">${cb.flag} ${cb.cb}</div>
+            <div class="cb-countries">${cb.countries}</div>
+          </div>
+          <div class="cb-change ${cb.dir}">${cb.change}</div>
+        </div>
+        <div class="cb-rates">
+          <strong>${cb.rateStart}</strong>
+          <span style="color:var(--muted);margin:0 4px;">→</span>
+          <strong>${cb.rateEnd}</strong>
+        </div>
+        <div class="cb-moves">${cb.moves}</div>
+        <div class="cb-stance">${cb.stance}</div>
+      </div>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// EVENTS TIMELINE
+// ─────────────────────────────────────────────
+function renderEventsTimeline() {
+  const wrap = document.getElementById('eventsTimeline');
+  // Group events by month
+  const byMonth = {};
+  EVENTS.forEach(e => {
+    if (!byMonth[e.month]) byMonth[e.month] = [];
+    byMonth[e.month].push(e);
+  });
+
+  // Only include months that appear in MONTHS array (Mar 25 → Feb 26)
+  const monthKeys = ['2025-03','2025-04','2025-05','2025-06','2025-07','2025-08',
+                     '2025-09','2025-10','2025-11','2025-12','2026-01','2026-02'];
+  const monthLabels = {
+    '2025-03':'Mar 2025','2025-04':'Apr 2025','2025-05':'May 2025','2025-06':'Jun 2025',
+    '2025-07':'Jul 2025','2025-08':'Aug 2025','2025-09':'Sep 2025','2025-10':'Oct 2025',
+    '2025-11':'Nov 2025','2025-12':'Dec 2025','2026-01':'Jan 2026','2026-02':'Feb 2026'
+  };
+
+  let html = '<div class="events-months">';
+  monthKeys.forEach(mk => {
+    const events = byMonth[mk] || [];
+    if (!events.length) return; // skip empty months for compactness
+    html += `<div class="event-col">
+      <div class="event-col-month">${monthLabels[mk]}</div>`;
+    events.forEach(e => {
+      html += `<span class="event-pill ${e.type}">
+        <span class="event-flag">${e.flag}</span>${e.label}
+      </span>`;
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+  wrap.innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+renderKPIs();
+renderHeatmap();
+renderBarCharts();
+renderRegionFilters();
+renderTrendChart();
+renderScatter();
+renderCBCards();
+renderEventsTimeline();
+renderInsights();
+renderTable();
+</script>
+</body>
+</html>

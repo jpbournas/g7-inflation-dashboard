@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G20 Monthly Inflation Data (2025–2026)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; color: #1a1a2e; }
+    header { background: #16213e; color: #eee; padding: 24px 32px; }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header p { font-size: 0.85rem; color: #a0aec0; margin-top: 6px; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 24px 16px; }
+
+    /* Controls */
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; align-items: center; }
+    .controls label { font-size: 0.85rem; font-weight: 600; color: #4a5568; }
+    .controls select, .controls input[type=text] {
+      padding: 6px 10px; border: 1px solid #cbd5e0; border-radius: 6px;
+      font-size: 0.85rem; background: #fff;
+    }
+    .controls .badge { font-size: 0.75rem; background: #ebf4ff; color: #2b6cb0;
+      padding: 4px 10px; border-radius: 12px; font-weight: 600; }
+
+    /* Table */
+    .table-wrapper { overflow-x: auto; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    thead th { background: #16213e; color: #e2e8f0; padding: 10px 12px; text-align: left;
+      white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+    thead th.num { text-align: right; }
+    tbody tr:hover { background: #f7faff; }
+    tbody tr:nth-child(even) { background: #fafafa; }
+    tbody tr:nth-child(even):hover { background: #f0f5ff; }
+    td { padding: 8px 12px; border-bottom: 1px solid #e8ecf0; white-space: nowrap; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+    td.country { font-weight: 600; }
+    td.notes { white-space: normal; font-size: 0.78rem; color: #4a5568; max-width: 320px; }
+    td.freq { font-size: 0.75rem; color: #718096; }
+
+    /* Heat colours */
+    .heat-deflation   { color: #2b6cb0; }
+    .heat-very-low    { color: #276749; }
+    .heat-low         { color: #276749; }
+    .heat-moderate    { color: #744210; }
+    .heat-elevated    { color: #c05621; }
+    .heat-high        { color: #c53030; }
+    .heat-very-high   { color: #822727; font-weight: 800; }
+    .heat-extreme     { color: #4a0000; font-weight: 800; background: #fff5f5; }
+    td.na             { color: #a0aec0; font-style: italic; font-weight: 400; }
+
+    /* Country legend */
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+    .legend-item { font-size: 0.75rem; background: #fff; border: 1px solid #e2e8f0;
+      border-radius: 6px; padding: 4px 10px; cursor: pointer; transition: background 0.15s; }
+    .legend-item:hover { background: #ebf4ff; }
+    .legend-item.active { background: #2b6cb0; color: #fff; border-color: #2b6cb0; }
+
+    /* Heat scale guide */
+    .heat-guide { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;
+      font-size: 0.75rem; align-items: center; }
+    .heat-guide span { padding: 3px 10px; border-radius: 10px; border: 1px solid #e2e8f0; font-weight: 600; }
+    .heat-guide .g-label { color: #4a5568; font-weight: 400; margin-right: 4px; }
+
+    /* Sources */
+    .sources { margin-top: 28px; font-size: 0.78rem; color: #4a5568;
+      background: #fff; border-radius: 10px; padding: 16px 20px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+    .sources h3 { font-size: 0.9rem; margin-bottom: 8px; color: #1a202c; }
+    .sources ul { padding-left: 16px; line-height: 1.8; }
+    .sources a { color: #2b6cb0; text-decoration: none; }
+    .sources a:hover { text-decoration: underline; }
+
+    .footer-note { margin-top: 16px; font-size: 0.75rem; color: #718096; text-align: center; padding-bottom: 32px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>G20 Monthly Inflation Data — CPI Year-over-Year %</h1>
+  <p>Coverage: January 2025 – March 2026 (latest available as of 27 March 2026) &nbsp;|&nbsp;
+     Source: National statistics bureaus, Trading Economics, rateinflation.com, Eurostat, ABS</p>
+</header>
+
+<div class="container">
+
+  <!-- Heat scale guide -->
+  <div class="heat-guide">
+    <span class="g-label">Rate scale:</span>
+    <span class="heat-deflation">Deflation (&lt;0%)</span>
+    <span class="heat-very-low">0–1%</span>
+    <span class="heat-low">1–2%</span>
+    <span class="heat-moderate">2–4%</span>
+    <span class="heat-elevated">4–8%</span>
+    <span class="heat-high">8–20%</span>
+    <span class="heat-very-high">20–50%</span>
+    <span class="heat-extreme">&gt;50%</span>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <label for="filterCountry">Filter country:</label>
+    <select id="filterCountry">
+      <option value="">All countries</option>
+    </select>
+    <label for="filterMonth">Filter month:</label>
+    <select id="filterMonth">
+      <option value="">All months</option>
+    </select>
+    <label for="searchBox">Search notes:</label>
+    <input type="text" id="searchBox" placeholder="e.g. energy, tariff..." />
+    <span class="badge" id="rowCount">— rows</span>
+  </div>
+
+  <div class="table-wrapper">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th>Country / Bloc</th>
+          <th>Month</th>
+          <th class="num">Inflation Rate (YoY %)</th>
+          <th>Freq.</th>
+          <th>Key Notes</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="sources">
+    <h3>Data Sources</h3>
+    <ul>
+      <li>USA: <a href="https://www.bls.gov/cpi/" target="_blank">U.S. Bureau of Labor Statistics (BLS)</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/usa-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Canada: <a href="https://www150.statcan.gc.ca/n1/pub/71-607-x/71-607-x2018013-eng.htm" target="_blank">Statistics Canada</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/canada-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>UK: <a href="https://www.ons.gov.uk/economy/inflationandpriceindices" target="_blank">Office for National Statistics (ONS)</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/uk-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Germany: <a href="https://www.destatis.de/EN/Themes/Economy/Prices/Consumer-Price-Index/" target="_blank">Destatis (Federal Statistical Office)</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/germany-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>France: <a href="https://www.insee.fr/en/statistiques/serie/001763852" target="_blank">INSEE</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/france-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Italy: <a href="https://www.istat.it/en/tag/cpi/" target="_blank">ISTAT</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/italy-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Japan: <a href="https://www.stat.go.jp/english/data/cpi/" target="_blank">Japan Statistics Bureau</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/japan-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>South Korea: <a href="https://mods.go.kr/" target="_blank">Korea Ministry of Data and Statistics</a> &amp;
+          <a href="https://www.global-rates.com/en/inflation/cpi/49/south-korea/" target="_blank">global-rates.com</a></li>
+      <li>Australia: <a href="https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia" target="_blank">Australian Bureau of Statistics (ABS)</a></li>
+      <li>China: <a href="https://www.stats.gov.cn/english/" target="_blank">National Bureau of Statistics of China (NBS)</a> &amp;
+          <a href="https://www.statista.com/statistics/271667/monthly-inflation-rate-in-china/" target="_blank">Statista</a></li>
+      <li>India: <a href="https://www.mospi.gov.in/" target="_blank">MoSPI (Ministry of Statistics)</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/india-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Brazil: <a href="https://agenciabrasil.ebc.com.br/en/economia" target="_blank">IBGE / Agência Brasil</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/brazil-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Mexico: <a href="https://www.banxico.org.mx/" target="_blank">Banco de México</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/mexico-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Argentina: <a href="https://www.indec.gob.ar/" target="_blank">INDEC</a> &amp;
+          <a href="https://countryeconomy.com/countries-cpi/argentina" target="_blank">countryeconomy.com</a></li>
+      <li>Russia: <a href="https://www.gks.ru/" target="_blank">Rosstat</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/russia-inflation-rate/" target="_blank">rateinflation.com</a></li>
+      <li>Turkey: <a href="https://data.tuik.gov.tr/" target="_blank">TurkStat (TUIK)</a> &amp;
+          <a href="https://www.inflationtool.com/rates/turkey" target="_blank">inflationtool.com</a></li>
+      <li>Saudi Arabia: <a href="https://www.stats.gov.sa/en" target="_blank">GASTAT</a> &amp;
+          <a href="https://countryeconomy.com/countries-cpi/saudi-arabia" target="_blank">countryeconomy.com</a></li>
+      <li>South Africa: <a href="https://www.statssa.gov.za/" target="_blank">Statistics South Africa (Stats SA)</a></li>
+      <li>Indonesia: <a href="https://www.bps.go.id/" target="_blank">BPS (Statistics Indonesia)</a> &amp;
+          <a href="https://countryeconomy.com/countries-cpi/indonesia" target="_blank">countryeconomy.com</a></li>
+      <li>EU (Eurozone): <a href="https://ec.europa.eu/eurostat/web/products-euro-indicators" target="_blank">Eurostat (HICP)</a> &amp;
+          <a href="https://www.rateinflation.com/inflation-rate/euro-area-inflation-rate/" target="_blank">rateinflation.com</a></li>
+    </ul>
+  </div>
+
+  <p class="footer-note">
+    Data compiled 27 March 2026. Monthly data frequency noted per country. Australia used quarterly CPI through Sep-Q 2025;
+    monthly full CPI began Oct 2025. India's Oct–Nov 2025 figures are near-zero due to base effects from vegetable price spikes.
+    Turkey's Jan 2026 data reflects TurkStat basket rebasing. All YoY % are vs. same month prior year.
+  </p>
+</div>
+
+<script>
+// ============================================================
+// G20 MONTHLY CPI INFLATION DATA (Year-over-Year %)
+// Last updated: 27 March 2026
+//
+// Data structure:
+//   country    : Display name
+//   iso        : ISO 3166-1 alpha-2 (or custom code)
+//   month      : "YYYY-MM"
+//   rate       : YoY % (null = not available)
+//   freq       : "M" = monthly, "Q" = quarterly
+//   notes      : Context / key drivers
+// ============================================================
+
+const g20InflationData = [
+
+  // ─────────────────────────────────────────────────────────
+  // UNITED STATES
+  // Source: BLS / rateinflation.com
+  // Note: BLS suspended Oct 2025 release; rate estimated at ~2.7%
+  // ─────────────────────────────────────────────────────────
+  { country: "USA", iso: "US", month: "2025-01", rate: 3.00, freq: "M", notes: "Persistent shelter & food costs; Fed still on hold." },
+  { country: "USA", iso: "US", month: "2025-02", rate: 2.82, freq: "M", notes: "Gradual moderation; core services sticky." },
+  { country: "USA", iso: "US", month: "2025-03", rate: 2.39, freq: "M", notes: "Energy prices fell, easing headline." },
+  { country: "USA", iso: "US", month: "2025-04", rate: 2.31, freq: "M", notes: "Lowest since early 2024; tariff uncertainty building." },
+  { country: "USA", iso: "US", month: "2025-05", rate: 2.36, freq: "M", notes: "Slight uptick; used cars & food prices rose." },
+  { country: "USA", iso: "US", month: "2025-06", rate: 2.67, freq: "M", notes: "Re-acceleration; energy and housing costs." },
+  { country: "USA", iso: "US", month: "2025-07", rate: 2.71, freq: "M", notes: "Sustained above-target; tariff pass-through concerns." },
+  { country: "USA", iso: "US", month: "2025-08", rate: 2.92, freq: "M", notes: "Approaching 3%; shelter inflation stubborn." },
+  { country: "USA", iso: "US", month: "2025-09", rate: 3.01, freq: "M", notes: "Hit 3% — highest since Feb 2025; food & energy lifted." },
+  { country: "USA", iso: "US", month: "2025-10", rate: 2.74, freq: "M", notes: "BLS release delayed by govt shutdown; estimated ~2.7%." },
+  { country: "USA", iso: "US", month: "2025-11", rate: 2.68, freq: "M", notes: "Disinflation resumed; lowest since July 2025." },
+  { country: "USA", iso: "US", month: "2025-12", rate: 2.70, freq: "M", notes: "Unchanged at 2.7%; rent +3.2%, food +3.1%, gas -3.4%." },
+  { country: "USA", iso: "US", month: "2026-01", rate: 2.39, freq: "M", notes: "Sharp drop to 2.4%; energy base effects." },
+  { country: "USA", iso: "US", month: "2026-02", rate: 2.41, freq: "M", notes: "Steady at 2.4%; lowest since May 2025. Core: 2.5%." },
+
+  // ─────────────────────────────────────────────────────────
+  // CANADA
+  // Source: Statistics Canada / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Canada", iso: "CA", month: "2025-01", rate: 1.90, freq: "M", notes: "Within Bank of Canada 1-3% target band." },
+  { country: "Canada", iso: "CA", month: "2025-02", rate: 2.60, freq: "M", notes: "Carbon tax removal temporarily distorted CPI." },
+  { country: "Canada", iso: "CA", month: "2025-03", rate: 2.30, freq: "M", notes: "Moderation; housing costs still elevated." },
+  { country: "Canada", iso: "CA", month: "2025-04", rate: 1.70, freq: "M", notes: "Drop after carbon tax rebate effects unwound." },
+  { country: "Canada", iso: "CA", month: "2025-05", rate: 1.70, freq: "M", notes: "Low; energy prices softer." },
+  { country: "Canada", iso: "CA", month: "2025-06", rate: 1.90, freq: "M", notes: "Slight uptick; food inflation re-emerging." },
+  { country: "Canada", iso: "CA", month: "2025-07", rate: 1.70, freq: "M", notes: "Benign; BOC holding rates." },
+  { country: "Canada", iso: "CA", month: "2025-08", rate: 1.90, freq: "M", notes: "Stable; trade uncertainty with US weighing on growth." },
+  { country: "Canada", iso: "CA", month: "2025-09", rate: 2.40, freq: "M", notes: "Uptick; housing and services picked up." },
+  { country: "Canada", iso: "CA", month: "2025-10", rate: 2.20, freq: "M", notes: "Moderating; full-year avg heading toward ~2.1%." },
+  { country: "Canada", iso: "CA", month: "2025-11", rate: 2.20, freq: "M", notes: "Stable at 2.2%." },
+  { country: "Canada", iso: "CA", month: "2025-12", rate: 2.40, freq: "M", notes: "Year-end tick up; food +2.4%. Annual avg: 2.1%." },
+  { country: "Canada", iso: "CA", month: "2026-01", rate: 2.30, freq: "M", notes: "GST holiday ended, adding upward pressure." },
+  { country: "Canada", iso: "CA", month: "2026-02", rate: 1.80, freq: "M", notes: "Dropped to 1.8% — softest in several months. Next release Apr 20." },
+
+  // ─────────────────────────────────────────────────────────
+  // UNITED KINGDOM
+  // Source: ONS / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "UK", iso: "GB", month: "2025-01", rate: 2.98, freq: "M", notes: "BoE paused cuts; services inflation >5%." },
+  { country: "UK", iso: "GB", month: "2025-02", rate: 2.84, freq: "M", notes: "Core easing slightly; food prices falling." },
+  { country: "UK", iso: "GB", month: "2025-03", rate: 2.59, freq: "M", notes: "Continued disinflation; energy cap helped." },
+  { country: "UK", iso: "GB", month: "2025-04", rate: 3.53, freq: "M", notes: "Sharp spike — Ofgem energy cap reset +6.4%; council tax rises." },
+  { country: "UK", iso: "GB", month: "2025-05", rate: 3.36, freq: "M", notes: "Slightly lower; services still elevated." },
+  { country: "UK", iso: "GB", month: "2025-06", rate: 3.58, freq: "M", notes: "Re-acceleration; water bills and transport costs." },
+  { country: "UK", iso: "GB", month: "2025-07", rate: 3.83, freq: "M", notes: "Highest since early 2024; services +5.2%." },
+  { country: "UK", iso: "GB", month: "2025-08", rate: 3.79, freq: "M", notes: "Steady near peak; BoE forecasts eventual return to 2%." },
+  { country: "UK", iso: "GB", month: "2025-09", rate: 3.78, freq: "M", notes: "Persistent; energy and shelter dominant drivers." },
+  { country: "UK", iso: "GB", month: "2025-10", rate: 3.56, freq: "M", notes: "Easing; energy base effects turning positive." },
+  { country: "UK", iso: "GB", month: "2025-11", rate: 3.25, freq: "M", notes: "8-month low; 3.2%." },
+  { country: "UK", iso: "GB", month: "2025-12", rate: 3.37, freq: "M", notes: "Rebounded to 3.4%; alcohol, clothing prices rose." },
+  { country: "UK", iso: "GB", month: "2026-01", rate: 3.01, freq: "M", notes: "Fell to 3.0%; energy comparables turning favourable." },
+  { country: "UK", iso: "GB", month: "2026-02", rate: 2.99, freq: "M", notes: "Broadly stable at 3.0%. BoE forecasts 2.1% by Q2 2026." },
+
+  // ─────────────────────────────────────────────────────────
+  // GERMANY
+  // Source: Destatis / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Germany", iso: "DE", month: "2025-01", rate: 2.30, freq: "M", notes: "Energy prices stabilising; food still elevated." },
+  { country: "Germany", iso: "DE", month: "2025-02", rate: 2.30, freq: "M", notes: "Steady; ECB on easing path." },
+  { country: "Germany", iso: "DE", month: "2025-03", rate: 2.20, freq: "M", notes: "Gradual moderation; near ECB 2% target." },
+  { country: "Germany", iso: "DE", month: "2025-04", rate: 2.10, freq: "M", notes: "Approaching target; services sticky." },
+  { country: "Germany", iso: "DE", month: "2025-05", rate: 2.10, freq: "M", notes: "Stable; weak domestic demand dampening prices." },
+  { country: "Germany", iso: "DE", month: "2025-06", rate: 2.00, freq: "M", notes: "Hit ECB target; energy base effects neutral." },
+  { country: "Germany", iso: "DE", month: "2025-07", rate: 2.00, freq: "M", notes: "On target; Germany in mild recession." },
+  { country: "Germany", iso: "DE", month: "2025-08", rate: 2.20, freq: "M", notes: "Slight uptick; energy costs edged higher." },
+  { country: "Germany", iso: "DE", month: "2025-09", rate: 2.40, freq: "M", notes: "Above target again; heating season demand." },
+  { country: "Germany", iso: "DE", month: "2025-10", rate: 2.30, freq: "M", notes: "Services +3.9% YoY; goods deflating." },
+  { country: "Germany", iso: "DE", month: "2025-11", rate: 2.30, freq: "M", notes: "Annual avg: 2.2%." },
+  { country: "Germany", iso: "DE", month: "2025-12", rate: 1.80, freq: "M", notes: "Year-end drop to 1.8%; energy prices fell sharply." },
+  { country: "Germany", iso: "DE", month: "2026-01", rate: 2.10, freq: "M", notes: "Rebound; energy base effects and Jan price resets." },
+  { country: "Germany", iso: "DE", month: "2026-02", rate: 1.90, freq: "M", notes: "Eased to 1.9%; approaching ECB target comfortably." },
+
+  // ─────────────────────────────────────────────────────────
+  // FRANCE
+  // Source: INSEE / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "France", iso: "FR", month: "2025-01", rate: 1.66, freq: "M", notes: "Lowest in eurozone; energy price regulation helping." },
+  { country: "France", iso: "FR", month: "2025-02", rate: 0.79, freq: "M", notes: "Sharp drop; regulated energy tariffs reset lower." },
+  { country: "France", iso: "FR", month: "2025-03", rate: 0.79, freq: "M", notes: "Ultra-low; food inflation near zero." },
+  { country: "France", iso: "FR", month: "2025-04", rate: 0.81, freq: "M", notes: "Stable near 0.8%." },
+  { country: "France", iso: "FR", month: "2025-05", rate: 0.68, freq: "M", notes: "Lowest reading; weak domestic demand." },
+  { country: "France", iso: "FR", month: "2025-06", rate: 0.98, freq: "M", notes: "Slight rise; services began ticking up." },
+  { country: "France", iso: "FR", month: "2025-07", rate: 0.97, freq: "M", notes: "Broadly flat." },
+  { country: "France", iso: "FR", month: "2025-08", rate: 0.83, freq: "M", notes: "Below 1%; disinflation entrenched." },
+  { country: "France", iso: "FR", month: "2025-09", rate: 1.17, freq: "M", notes: "Edged above 1%; services +2.4% YoY." },
+  { country: "France", iso: "FR", month: "2025-10", rate: 0.95, freq: "M", notes: "Fell back sub-1%." },
+  { country: "France", iso: "FR", month: "2025-11", rate: 0.94, freq: "M", notes: "Annual avg remains well below ECB target." },
+  { country: "France", iso: "FR", month: "2025-12", rate: 0.79, freq: "M", notes: "Closed 2025 near 0.8%; energy favourable." },
+  { country: "France", iso: "FR", month: "2026-01", rate: 0.29, freq: "M", notes: "Fell to 0.3% — lowest since Dec 2020; energy prices fell sharply." },
+  { country: "France", iso: "FR", month: "2026-02", rate: 0.89, freq: "M", notes: "Rebounded to ~1%; food +2% YoY (fresh produce & meat)." },
+
+  // ─────────────────────────────────────────────────────────
+  // ITALY
+  // Source: ISTAT / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Italy", iso: "IT", month: "2025-01", rate: 1.70, freq: "M", notes: "Low; energy prices contained." },
+  { country: "Italy", iso: "IT", month: "2025-02", rate: 1.70, freq: "M", notes: "Stable; ECB rate cuts feeding through." },
+  { country: "Italy", iso: "IT", month: "2025-03", rate: 2.10, freq: "M", notes: "Temporary spike; energy and transport." },
+  { country: "Italy", iso: "IT", month: "2025-04", rate: 2.00, freq: "M", notes: "Above 2%; services +2.8%." },
+  { country: "Italy", iso: "IT", month: "2025-05", rate: 1.70, freq: "M", notes: "Back to trend; goods prices softening." },
+  { country: "Italy", iso: "IT", month: "2025-06", rate: 1.70, freq: "M", notes: "Stable low." },
+  { country: "Italy", iso: "IT", month: "2025-07", rate: 1.70, freq: "M", notes: "Consistent; weak consumer demand." },
+  { country: "Italy", iso: "IT", month: "2025-08", rate: 1.60, freq: "M", notes: "Slight dip." },
+  { country: "Italy", iso: "IT", month: "2025-09", rate: 1.70, freq: "M", notes: "Stable." },
+  { country: "Italy", iso: "IT", month: "2025-10", rate: 1.30, freq: "M", notes: "Dropped; energy deflation notable." },
+  { country: "Italy", iso: "IT", month: "2025-11", rate: 1.10, freq: "M", notes: "Near 1%; lowest in over a year." },
+  { country: "Italy", iso: "IT", month: "2025-12", rate: 1.20, freq: "M", notes: "Slight recovery to 1.2%." },
+  { country: "Italy", iso: "IT", month: "2026-01", rate: 1.00, freq: "M", notes: "Lowest since Oct 2024; core 1.7%." },
+  { country: "Italy", iso: "IT", month: "2026-02", rate: 1.50, freq: "M", notes: "Highest since late Sep; services +3.6% YoY." },
+
+  // ─────────────────────────────────────────────────────────
+  // JAPAN
+  // Source: Japan Statistics Bureau / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Japan", iso: "JP", month: "2025-01", rate: 4.00, freq: "M", notes: "Post-decades-long deflation; rice, food prices +10%+ YoY." },
+  { country: "Japan", iso: "JP", month: "2025-02", rate: 3.60, freq: "M", notes: "Easing; BOJ raised rates in Jan 2025." },
+  { country: "Japan", iso: "JP", month: "2025-03", rate: 3.60, freq: "M", notes: "Sticky; electricity subsidy ended boosting energy." },
+  { country: "Japan", iso: "JP", month: "2025-04", rate: 3.50, freq: "M", notes: "Gradual moderation; food still elevated." },
+  { country: "Japan", iso: "JP", month: "2025-05", rate: 3.40, freq: "M", notes: "Continued downtrend." },
+  { country: "Japan", iso: "JP", month: "2025-06", rate: 3.20, freq: "M", notes: "Annual avg tracking ~3.2%." },
+  { country: "Japan", iso: "JP", month: "2025-07", rate: 3.00, freq: "M", notes: "Fell to 3%; services improving." },
+  { country: "Japan", iso: "JP", month: "2025-08", rate: 2.70, freq: "M", notes: "Downward trend; import prices easing with yen recovery." },
+  { country: "Japan", iso: "JP", month: "2025-09", rate: 2.80, freq: "M", notes: "Slight uptick; energy costs." },
+  { country: "Japan", iso: "JP", month: "2025-10", rate: 3.00, freq: "M", notes: "Re-acceleration; rice prices remained very high." },
+  { country: "Japan", iso: "JP", month: "2025-11", rate: 2.90, freq: "M", notes: "Slight dip; full year ended at ~3.2%." },
+  { country: "Japan", iso: "JP", month: "2025-12", rate: 2.10, freq: "M", notes: "Sharp drop to 2.1%; base effects from prior-year energy." },
+  { country: "Japan", iso: "JP", month: "2026-01", rate: 1.50, freq: "M", notes: "Further drop; BOJ paused hikes." },
+  { country: "Japan", iso: "JP", month: "2026-02", rate: 1.30, freq: "M", notes: "Continued softening to 1.3%; yen strength dampening imports." },
+
+  // ─────────────────────────────────────────────────────────
+  // SOUTH KOREA
+  // Source: Statistics Korea / global-rates.com
+  // ─────────────────────────────────────────────────────────
+  { country: "South Korea", iso: "KR", month: "2025-01", rate: 2.26, freq: "M", notes: "Above BOK 2% target; food costs elevated." },
+  { country: "South Korea", iso: "KR", month: "2025-02", rate: 2.03, freq: "M", notes: "Near target." },
+  { country: "South Korea", iso: "KR", month: "2025-03", rate: 2.06, freq: "M", notes: "Stable." },
+  { country: "South Korea", iso: "KR", month: "2025-04", rate: 2.10, freq: "M", notes: "Slightly above target; services +3%." },
+  { country: "South Korea", iso: "KR", month: "2025-05", rate: 1.90, freq: "M", notes: "Below target briefly; energy prices fell." },
+  { country: "South Korea", iso: "KR", month: "2025-06", rate: 2.17, freq: "M", notes: "Back above 2%." },
+  { country: "South Korea", iso: "KR", month: "2025-07", rate: 2.09, freq: "M", notes: "On target." },
+  { country: "South Korea", iso: "KR", month: "2025-08", rate: 1.67, freq: "M", notes: "Below target; agricultural supply positive." },
+  { country: "South Korea", iso: "KR", month: "2025-09", rate: 2.10, freq: "M", notes: "Recovery." },
+  { country: "South Korea", iso: "KR", month: "2025-10", rate: 2.38, freq: "M", notes: "Above target for 4th straight month." },
+  { country: "South Korea", iso: "KR", month: "2025-11", rate: 2.45, freq: "M", notes: "Above target; political uncertainty (martial law controversy)." },
+  { country: "South Korea", iso: "KR", month: "2025-12", rate: 2.31, freq: "M", notes: "Still elevated; BOK cut rates cautiously." },
+  { country: "South Korea", iso: "KR", month: "2026-01", rate: 2.01, freq: "M", notes: "Aligned with 2% target." },
+  { country: "South Korea", iso: "KR", month: "2026-02", rate: 2.00, freq: "M", notes: "Exactly on BOK target." },
+
+  // ─────────────────────────────────────────────────────────
+  // AUSTRALIA
+  // Source: ABS
+  // Note: Quarterly CPI through Sep-Q 2025 (Q1=Mar, Q2=Jun, Q3=Sep).
+  //       Monthly full CPI introduced Oct 2025.
+  //       Monthly CPI Indicator existed prior, shown Jan–Sep 2025.
+  // ─────────────────────────────────────────────────────────
+  { country: "Australia", iso: "AU", month: "2025-01", rate: 2.50, freq: "M*", notes: "Monthly CPI Indicator (partial basket). Energy subsidies active." },
+  { country: "Australia", iso: "AU", month: "2025-02", rate: 2.40, freq: "M*", notes: "Monthly indicator; RBA cut rates Feb 2025 as disinflation progressed." },
+  { country: "Australia", iso: "AU", month: "2025-03", rate: 2.40, freq: "Q",  notes: "Q1 quarterly CPI: +2.4% YoY. Energy rebates suppressing headline." },
+  { country: "Australia", iso: "AU", month: "2025-04", rate: 2.40, freq: "M*", notes: "Monthly indicator 2.4%." },
+  { country: "Australia", iso: "AU", month: "2025-05", rate: 2.10, freq: "M*", notes: "Monthly indicator dropped to 2.1%." },
+  { country: "Australia", iso: "AU", month: "2025-06", rate: 2.10, freq: "Q",  notes: "Q2 quarterly CPI: +2.1% YoY. Lowest since Mar 2021." },
+  { country: "Australia", iso: "AU", month: "2025-07", rate: 2.80, freq: "M*", notes: "Monthly indicator 2.8%; energy rebates began tapering." },
+  { country: "Australia", iso: "AU", month: "2025-08", rate: 3.00, freq: "M*", notes: "Monthly indicator 3.0%." },
+  { country: "Australia", iso: "AU", month: "2025-09", rate: 3.50, freq: "Q",  notes: "Q3 quarterly CPI: +3.2% YoY. Monthly indicator: 3.5%. Rebate tapering = big jump." },
+  { country: "Australia", iso: "AU", month: "2025-10", rate: 3.80, freq: "M",  notes: "First full monthly CPI release. Energy rebates fully unwound." },
+  { country: "Australia", iso: "AU", month: "2025-11", rate: 3.40, freq: "M",  notes: "Fell to 3.4%; 3-month low." },
+  { country: "Australia", iso: "AU", month: "2025-12", rate: 3.80, freq: "M",  notes: "Rebounded to 3.8%; housing +6%, food +4%." },
+  { country: "Australia", iso: "AU", month: "2026-01", rate: 3.80, freq: "M",  notes: "Held at 3.8%; well above RBA 2-3% target band." },
+  { country: "Australia", iso: "AU", month: "2026-02", rate: 3.70, freq: "M",  notes: "Edged down to 3.7%; beats 3.8% forecast." },
+
+  // ─────────────────────────────────────────────────────────
+  // CHINA
+  // Source: NBS China / Statista
+  // ─────────────────────────────────────────────────────────
+  { country: "China", iso: "CN", month: "2025-01", rate: 0.50, freq: "M", notes: "Near zero; domestic demand weakness and excess capacity." },
+  { country: "China", iso: "CN", month: "2025-02", rate: -0.70, freq: "M", notes: "Deflation; CPI fell to -0.7%, Lunar New Year effects distorted." },
+  { country: "China", iso: "CN", month: "2025-03", rate: -0.10, freq: "M", notes: "Near-deflation; pork prices, tech goods deflationary." },
+  { country: "China", iso: "CN", month: "2025-04", rate: -0.10, freq: "M", notes: "Persistent low demand; property sector drag." },
+  { country: "China", iso: "CN", month: "2025-05", rate: -0.10, freq: "M", notes: "Consumer price pressure absent; export deflation concerns." },
+  { country: "China", iso: "CN", month: "2025-06", rate: 0.10, freq: "M", notes: "Marginally positive; stimulus measures beginning to show." },
+  { country: "China", iso: "CN", month: "2025-07", rate: 0.00, freq: "M", notes: "Flat; trade war with US adding uncertainty." },
+  { country: "China", iso: "CN", month: "2025-08", rate: -0.40, freq: "M", notes: "Back to deflation; food prices fell sharply." },
+  { country: "China", iso: "CN", month: "2025-09", rate: -0.30, freq: "M", notes: "Deflation continued; PBOC cut rates further." },
+  { country: "China", iso: "CN", month: "2025-10", rate: 0.20, freq: "M", notes: "Recovery; stimulus and Golden Week spending." },
+  { country: "China", iso: "CN", month: "2025-11", rate: 0.70, freq: "M", notes: "Improving; core CPI crossed 1% YoY." },
+  { country: "China", iso: "CN", month: "2025-12", rate: 0.80, freq: "M", notes: "Highest since March 2023; full-year avg: 0.0%." },
+  { country: "China", iso: "CN", month: "2026-01", rate: 0.20, freq: "M", notes: "Dropped back; Lunar New Year fell differently vs 2025." },
+  { country: "China", iso: "CN", month: "2026-02", rate: 1.30, freq: "M", notes: "Spike to 1.3%; Lunar New Year holiday in mid-Feb boosted prices." },
+
+  // ─────────────────────────────────────────────────────────
+  // INDIA
+  // Source: MoSPI / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "India", iso: "IN", month: "2025-01", rate: 4.06, freq: "M", notes: "Above RBI 4% target; vegetable prices spiking." },
+  { country: "India", iso: "IN", month: "2025-02", rate: 3.49, freq: "M", notes: "Disinflation; vegetable prices normalising." },
+  { country: "India", iso: "IN", month: "2025-03", rate: 3.56, freq: "M", notes: "Within RBI 2-6% band." },
+  { country: "India", iso: "IN", month: "2025-04", rate: 3.34, freq: "M", notes: "Continued moderation." },
+  { country: "India", iso: "IN", month: "2025-05", rate: 3.03, freq: "M", notes: "Approaching lower bound of target." },
+  { country: "India", iso: "IN", month: "2025-06", rate: 2.31, freq: "M", notes: "Sharp drop; favourable food base effects." },
+  { country: "India", iso: "IN", month: "2025-07", rate: 1.62, freq: "M", notes: "Near deflationary territory; food prices negative." },
+  { country: "India", iso: "IN", month: "2025-08", rate: 2.01, freq: "M", notes: "Slight recovery." },
+  { country: "India", iso: "IN", month: "2025-09", rate: 1.41, freq: "M", notes: "Very low; bumper kharif crop harvest." },
+  { country: "India", iso: "IN", month: "2025-10", rate: 0.04, freq: "M", notes: "Near zero — historic low due to vegetable base effect (previous year's spike)." },
+  { country: "India", iso: "IN", month: "2025-11", rate: 0.49, freq: "M", notes: "Still near zero; food CFPI at -3.9% YoY. Provisional." },
+  { country: "India", iso: "IN", month: "2025-12", rate: 1.17, freq: "M", notes: "Recovering; vegetable base effects fading." },
+  { country: "India", iso: "IN", month: "2026-01", rate: 2.73, freq: "M", notes: "Back within RBI 2-4% target band." },
+  { country: "India", iso: "IN", month: "2026-02", rate: 3.21, freq: "M", notes: "Further recovery; RBI easing cycle underway." },
+
+  // ─────────────────────────────────────────────────────────
+  // BRAZIL
+  // Source: IBGE (IPCA) / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Brazil", iso: "BR", month: "2025-01", rate: 4.56, freq: "M", notes: "Above BCB 3% target (±1.5 pp band); BRL weakness, food costs." },
+  { country: "Brazil", iso: "BR", month: "2025-02", rate: 5.06, freq: "M", notes: "Rising; BRL depreciation pass-through." },
+  { country: "Brazil", iso: "BR", month: "2025-03", rate: 5.48, freq: "M", notes: "Climbing further; energy tariff hikes." },
+  { country: "Brazil", iso: "BR", month: "2025-04", rate: 5.53, freq: "M", notes: "Peak for the year; highest since Feb 2023." },
+  { country: "Brazil", iso: "BR", month: "2025-05", rate: 5.32, freq: "M", notes: "Slight decline; BCB raised Selic rate aggressively." },
+  { country: "Brazil", iso: "BR", month: "2025-06", rate: 5.35, freq: "M", notes: "Sticky; services and food persistent." },
+  { country: "Brazil", iso: "BR", month: "2025-07", rate: 5.23, freq: "M", notes: "Gradual disinflation; high rates cooling demand." },
+  { country: "Brazil", iso: "BR", month: "2025-08", rate: 5.13, freq: "M", notes: "Continued easing." },
+  { country: "Brazil", iso: "BR", month: "2025-09", rate: 5.17, freq: "M", notes: "Slight uptick; drought-related electricity rationing fears." },
+  { country: "Brazil", iso: "BR", month: "2025-10", rate: 4.68, freq: "M", notes: "Falling as base effects kick in." },
+  { country: "Brazil", iso: "BR", month: "2025-11", rate: 4.46, freq: "M", notes: "Continued decline." },
+  { country: "Brazil", iso: "BR", month: "2025-12", rate: 4.26, freq: "M", notes: "Within 4.5% upper band; lowest IPCA since 2018." },
+  { country: "Brazil", iso: "BR", month: "2026-01", rate: 4.44, freq: "M", notes: "Slight rise; seasonal food costs." },
+  { country: "Brazil", iso: "BR", month: "2026-02", rate: 3.81, freq: "M", notes: "Fell to 3.8%; lowest since April 2024. BCB paused hikes." },
+
+  // ─────────────────────────────────────────────────────────
+  // MEXICO
+  // Source: Banxico / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Mexico", iso: "MX", month: "2025-01", rate: 3.59, freq: "M", notes: "Within Banxico 2-4% target; peso resilient." },
+  { country: "Mexico", iso: "MX", month: "2025-02", rate: 3.77, freq: "M", notes: "Edging up; energy and food prices." },
+  { country: "Mexico", iso: "MX", month: "2025-03", rate: 3.80, freq: "M", notes: "Near 4%; Banxico cutting rates cautiously." },
+  { country: "Mexico", iso: "MX", month: "2025-04", rate: 3.93, freq: "M", notes: "Approaching ceiling; services elevated." },
+  { country: "Mexico", iso: "MX", month: "2025-05", rate: 4.42, freq: "M", notes: "Broke above 4% ceiling; food +6%, US tariff threats." },
+  { country: "Mexico", iso: "MX", month: "2025-06", rate: 4.32, freq: "M", notes: "Slightly easing; Banxico paused cuts." },
+  { country: "Mexico", iso: "MX", month: "2025-07", rate: 3.51, freq: "M", notes: "Sharp drop; energy subsidies, favourable base." },
+  { country: "Mexico", iso: "MX", month: "2025-08", rate: 3.57, freq: "M", notes: "Stable in low 3s." },
+  { country: "Mexico", iso: "MX", month: "2025-09", rate: 3.76, freq: "M", notes: "Slight uptick." },
+  { country: "Mexico", iso: "MX", month: "2025-10", rate: 3.57, freq: "M", notes: "Moderated." },
+  { country: "Mexico", iso: "MX", month: "2025-11", rate: 3.80, freq: "M", notes: "Creeping back up." },
+  { country: "Mexico", iso: "MX", month: "2025-12", rate: 3.69, freq: "M", notes: "Year closed at 3.7%; Banxico resumed cautious cuts." },
+  { country: "Mexico", iso: "MX", month: "2026-01", rate: 3.79, freq: "M", notes: "Above target midpoint; peso under some pressure." },
+  { country: "Mexico", iso: "MX", month: "2026-02", rate: 4.02, freq: "M", notes: "Back above 4%; highest since June 2025. Food and services." },
+
+  // ─────────────────────────────────────────────────────────
+  // ARGENTINA
+  // Source: INDEC / countryeconomy.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Argentina", iso: "AR", month: "2025-01", rate: 84.50, freq: "M", notes: "Milei shock therapy: spending cuts, currency devaluation effects still large." },
+  { country: "Argentina", iso: "AR", month: "2025-02", rate: 66.90, freq: "M", notes: "Rapid disinflation; monthly CPI MoM slowing dramatically." },
+  { country: "Argentina", iso: "AR", month: "2025-03", rate: 55.90, freq: "M", notes: "Continued fall; base effects from 2024 hyperinflation." },
+  { country: "Argentina", iso: "AR", month: "2025-04", rate: 47.30, freq: "M", notes: "Monthly CPI around 3% MoM." },
+  { country: "Argentina", iso: "AR", month: "2025-05", rate: 43.50, freq: "M", notes: "Ongoing normalisation." },
+  { country: "Argentina", iso: "AR", month: "2025-06", rate: 39.40, freq: "M", notes: "Fell below 40%." },
+  { country: "Argentina", iso: "AR", month: "2025-07", rate: 36.60, freq: "M", notes: "BBVA notes lowest YoY since 2023 in MoM terms." },
+  { country: "Argentina", iso: "AR", month: "2025-08", rate: 33.60, freq: "M", notes: "Approaching 30s." },
+  { country: "Argentina", iso: "AR", month: "2025-09", rate: 31.80, freq: "M", notes: "Stabilising." },
+  { country: "Argentina", iso: "AR", month: "2025-10", rate: 31.30, freq: "M", notes: "Near floor; utility tariff adjustments." },
+  { country: "Argentina", iso: "AR", month: "2025-11", rate: 31.40, freq: "M", notes: "Slight uptick; seasonal food costs." },
+  { country: "Argentina", iso: "AR", month: "2025-12", rate: 31.50, freq: "M", notes: "Full-year 2025: 31.5% — lowest in 8 years." },
+  { country: "Argentina", iso: "AR", month: "2026-01", rate: 32.40, freq: "M", notes: "MoM: 2.9%; gradual re-acceleration." },
+  { country: "Argentina", iso: "AR", month: "2026-02", rate: 33.10, freq: "M", notes: "MoM: 2.9%; utility tariff hikes and seasonal pressures." },
+
+  // ─────────────────────────────────────────────────────────
+  // RUSSIA
+  // Source: Rosstat / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Russia", iso: "RU", month: "2025-01", rate: 10.00, freq: "M", notes: "Elevated; war-driven labour shortages, sanctions, weak ruble." },
+  { country: "Russia", iso: "RU", month: "2025-02", rate: 10.00, freq: "M", notes: "Holding at 10%; CBR key rate near 21% to fight inflation." },
+  { country: "Russia", iso: "RU", month: "2025-03", rate: 10.30, freq: "M", notes: "Slight rise; food and service costs." },
+  { country: "Russia", iso: "RU", month: "2025-04", rate: 10.30, freq: "M", notes: "Peak period; defence spending fuelling demand." },
+  { country: "Russia", iso: "RU", month: "2025-05", rate: 9.90, freq: "M", notes: "Dropped below 10%; MoM slowing." },
+  { country: "Russia", iso: "RU", month: "2025-06", rate: 9.40, freq: "M", notes: "Disinflation trend emerging." },
+  { country: "Russia", iso: "RU", month: "2025-07", rate: 8.80, freq: "M", notes: "Further easing." },
+  { country: "Russia", iso: "RU", month: "2025-08", rate: 8.10, freq: "M", notes: "Continued fall; CBR cut rates cautiously." },
+  { country: "Russia", iso: "RU", month: "2025-09", rate: 8.00, freq: "M", notes: "Approaching 8%." },
+  { country: "Russia", iso: "RU", month: "2025-10", rate: 7.80, freq: "M", notes: "Continued disinflation." },
+  { country: "Russia", iso: "RU", month: "2025-11", rate: 6.60, freq: "M", notes: "Fell sharply; lowest since Sep 2023." },
+  { country: "Russia", iso: "RU", month: "2025-12", rate: 5.60, freq: "M", notes: "Dropped to 5.6%; CBR cut key rate 50bp to 15%." },
+  { country: "Russia", iso: "RU", month: "2026-01", rate: 6.00, freq: "M", notes: "Uptick; VAT 20%→22%, excise tax hikes, utility tariff indexation." },
+  { country: "Russia", iso: "RU", month: "2026-02", rate: 5.90, freq: "M", notes: "Eased to 5.9%; annual inflation mid-Mar 2026: ~5.9%." },
+
+  // ─────────────────────────────────────────────────────────
+  // TURKEY
+  // Source: TurkStat (TUIK) / inflationtool.com
+  // Note: Jan 2026 basket was rebased by TurkStat.
+  // ─────────────────────────────────────────────────────────
+  { country: "Turkey", iso: "TR", month: "2025-01", rate: 42.12, freq: "M", notes: "High but falling; CBRT holding aggressive rate policy (~45% policy rate)." },
+  { country: "Turkey", iso: "TR", month: "2025-02", rate: 39.05, freq: "M", notes: "Rapid disinflation from 2024 peak (75%+)." },
+  { country: "Turkey", iso: "TR", month: "2025-03", rate: 38.10, freq: "M", notes: "Continued fall; lira stability helping." },
+  { country: "Turkey", iso: "TR", month: "2025-04", rate: 37.86, freq: "M", notes: "Slow pace of further decline." },
+  { country: "Turkey", iso: "TR", month: "2025-05", rate: 35.41, freq: "M", notes: "Below 36%; MoM only 1.5%." },
+  { country: "Turkey", iso: "TR", month: "2025-06", rate: 35.05, freq: "M", notes: "Slightly below 36%." },
+  { country: "Turkey", iso: "TR", month: "2025-07", rate: 33.52, freq: "M", notes: "Falling toward 30s; CBRT cutting rates." },
+  { country: "Turkey", iso: "TR", month: "2025-08", rate: 32.95, freq: "M", notes: "Steady decline." },
+  { country: "Turkey", iso: "TR", month: "2025-09", rate: 33.29, freq: "M", notes: "Slight uptick; energy costs." },
+  { country: "Turkey", iso: "TR", month: "2025-10", rate: 32.87, freq: "M", notes: "Resuming downward trend." },
+  { country: "Turkey", iso: "TR", month: "2025-11", rate: 31.07, freq: "M", notes: "Below 31.1%; disinflation moving ahead of CBRT forecast." },
+  { country: "Turkey", iso: "TR", month: "2025-12", rate: 30.89, freq: "M", notes: "End-2025: 31% official; lowest since 2021." },
+  { country: "Turkey", iso: "TR", month: "2026-01", rate: 30.65, freq: "M", notes: "4+ year low under new rebased basket; Jan MoM +4.84%." },
+  { country: "Turkey", iso: "TR", month: "2026-02", rate: 31.53, freq: "M", notes: "Slight uptick; seasonal factors. Analysts expect ~22% for full 2026." },
+
+  // ─────────────────────────────────────────────────────────
+  // SAUDI ARABIA
+  // Source: GASTAT / countryeconomy.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Saudi Arabia", iso: "SA", month: "2025-01", rate: 2.00, freq: "M", notes: "Stable; energy prices controlled by government." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-02", rate: 2.00, freq: "M", notes: "Steady; oil output adjustments via OPEC+." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-03", rate: 2.30, freq: "M", notes: "Slight uptick; housing and food." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-04", rate: 2.20, freq: "M", notes: "Stable." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-05", rate: 2.30, freq: "M", notes: "Slight rise; Vision 2030 construction activity driving demand." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-06", rate: 2.30, freq: "M", notes: "Steady at 2.3%; updated GASTAT methodology applied." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-07", rate: 2.10, freq: "M", notes: "Moderated." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-08", rate: 2.30, freq: "M", notes: "New methodology rate: 2.3%." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-09", rate: 2.20, freq: "M", notes: "Slight decline." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-10", rate: 2.10, freq: "M", notes: "Easing." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-11", rate: 1.90, freq: "M", notes: "Dropped to 1.9%." },
+  { country: "Saudi Arabia", iso: "SA", month: "2025-12", rate: 2.10, freq: "M", notes: "Year-end uptick. Annual avg: ~2.0%." },
+  { country: "Saudi Arabia", iso: "SA", month: "2026-01", rate: 1.80, freq: "M", notes: "Fell to 1.8%." },
+  { country: "Saudi Arabia", iso: "SA", month: "2026-02", rate: 1.70, freq: "M", notes: "Lowest since Sep 2024; energy prices stable." },
+
+  // ─────────────────────────────────────────────────────────
+  // SOUTH AFRICA
+  // Source: Statistics South Africa (Stats SA)
+  // ─────────────────────────────────────────────────────────
+  { country: "South Africa", iso: "ZA", month: "2025-01", rate: 3.20, freq: "M", notes: "Near 21-year low; SARB's cuts from 2024 supporting economy." },
+  { country: "South Africa", iso: "ZA", month: "2025-02", rate: 3.20, freq: "M", notes: "Stable; fuel and food prices benign." },
+  { country: "South Africa", iso: "ZA", month: "2025-03", rate: 2.70, freq: "M", notes: "Dropped; rand relatively stable." },
+  { country: "South Africa", iso: "ZA", month: "2025-04", rate: 2.80, freq: "M", notes: "Slight uptick." },
+  { country: "South Africa", iso: "ZA", month: "2025-05", rate: 2.80, freq: "M", notes: "Stable low." },
+  { country: "South Africa", iso: "ZA", month: "2025-06", rate: 3.00, freq: "M", notes: "Rose to 3%; food and services." },
+  { country: "South Africa", iso: "ZA", month: "2025-07", rate: 3.50, freq: "M", notes: "Jumped — 10-month high; fuel price rises." },
+  { country: "South Africa", iso: "ZA", month: "2025-08", rate: 3.30, freq: "M", notes: "Slight pullback." },
+  { country: "South Africa", iso: "ZA", month: "2025-09", rate: 3.40, freq: "M", notes: "Stable." },
+  { country: "South Africa", iso: "ZA", month: "2025-10", rate: 3.60, freq: "M", notes: "Climbed for 2nd consecutive month." },
+  { country: "South Africa", iso: "ZA", month: "2025-11", rate: 3.50, freq: "M", notes: "Slight easing." },
+  { country: "South Africa", iso: "ZA", month: "2025-12", rate: 3.60, freq: "M", notes: "Year-end 3.6%; annual avg 3.2% — lowest in 21 years." },
+  { country: "South Africa", iso: "ZA", month: "2026-01", rate: 3.50, freq: "M", notes: "Softened slightly." },
+  { country: "South Africa", iso: "ZA", month: "2026-02", rate: 3.00, freq: "M", notes: "Fell to 3.0%; lowest since June 2025." },
+
+  // ─────────────────────────────────────────────────────────
+  // INDONESIA
+  // Source: BPS / countryeconomy.com / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "Indonesia", iso: "ID", month: "2025-01", rate: 0.76, freq: "M", notes: "Very low; electricity tariff discount in effect (Jan–Feb 2025)." },
+  { country: "Indonesia", iso: "ID", month: "2025-02", rate: -0.09, freq: "M", notes: "Deflation; electricity discount fully distorting base." },
+  { country: "Indonesia", iso: "ID", month: "2025-03", rate: 1.03, freq: "M", notes: "Recovery as discount period ended." },
+  { country: "Indonesia", iso: "ID", month: "2025-04", rate: 1.95, freq: "M", notes: "Rising; Ramadan seasonal food demand." },
+  { country: "Indonesia", iso: "ID", month: "2025-05", rate: 1.60, freq: "M", notes: "Post-Ramadan moderation." },
+  { country: "Indonesia", iso: "ID", month: "2025-06", rate: 1.87, freq: "M", notes: "Creeping up." },
+  { country: "Indonesia", iso: "ID", month: "2025-07", rate: 2.37, freq: "M", notes: "Above target midpoint (2.5% target ±1%)." },
+  { country: "Indonesia", iso: "ID", month: "2025-08", rate: 2.31, freq: "M", notes: "Stable." },
+  { country: "Indonesia", iso: "ID", month: "2025-09", rate: 2.65, freq: "M", notes: "Approaching upper bound." },
+  { country: "Indonesia", iso: "ID", month: "2025-10", rate: 2.86, freq: "M", notes: "Above 2.5% target; energy and food." },
+  { country: "Indonesia", iso: "ID", month: "2025-11", rate: 2.72, freq: "M", notes: "Slight pullback." },
+  { country: "Indonesia", iso: "ID", month: "2025-12", rate: 2.92, freq: "M", notes: "Near 3%." },
+  { country: "Indonesia", iso: "ID", month: "2026-01", rate: 3.55, freq: "M", notes: "Base effect from 2025 electricity discount now reverses sharply." },
+  { country: "Indonesia", iso: "ID", month: "2026-02", rate: 4.76, freq: "M", notes: "Near 3-year high; housing inflation +11.9% YoY. Base effect from 2025 electricity discounts. Above BI 1.5–3.5% target." },
+
+  // ─────────────────────────────────────────────────────────
+  // EU (EUROZONE) — HICP
+  // Source: Eurostat / rateinflation.com
+  // ─────────────────────────────────────────────────────────
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-01", rate: 2.52, freq: "M", notes: "Above ECB 2% target; energy and services sticky." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-02", rate: 2.32, freq: "M", notes: "Easing; ECB continued rate cuts." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-03", rate: 2.18, freq: "M", notes: "Approaching target." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-04", rate: 2.17, freq: "M", notes: "Stable near target." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-05", rate: 1.90, freq: "M", notes: "Dipped below 2%; ECB deposit rate cut to 2.25%." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-06", rate: 1.98, freq: "M", notes: "Just below 2%." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-07", rate: 2.03, freq: "M", notes: "Edged above 2%; services +3.9%." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-08", rate: 2.04, freq: "M", notes: "Marginally above target." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-09", rate: 2.23, freq: "M", notes: "Uptick; energy base effects, services." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-10", rate: 2.10, freq: "M", notes: "Stable; ECB paused cuts." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-11", rate: 2.14, freq: "M", notes: "Annual avg: 2.1%." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2025-12", rate: 1.97, freq: "M", notes: "Below target; energy prices fell." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2026-01", rate: 1.68, freq: "M", notes: "16-month low; ECB cut to 2.0%." },
+  { country: "EU (Eurozone)", iso: "EZ", month: "2026-02", rate: 1.89, freq: "M", notes: "Rebounded; services +3.4%, non-energy goods +0.7%." },
+
+];
+
+// ============================================================
+// UTILITY: assign CSS heat class by rate
+// ============================================================
+function heatClass(rate) {
+  if (rate === null || rate === undefined) return "na";
+  if (rate < 0)   return "heat-deflation";
+  if (rate < 1)   return "heat-very-low";
+  if (rate < 2)   return "heat-low";
+  if (rate < 4)   return "heat-moderate";
+  if (rate < 8)   return "heat-elevated";
+  if (rate < 20)  return "heat-high";
+  if (rate < 50)  return "heat-very-high";
+  return "heat-extreme";
+}
+
+// ============================================================
+// BUILD TABLE
+// ============================================================
+function buildTable(data) {
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+  data.forEach(row => {
+    const tr = document.createElement("tr");
+    const rateDisplay = row.rate !== null && row.rate !== undefined
+      ? row.rate.toFixed(2) + "%"
+      : "N/A";
+    const cls = heatClass(row.rate);
+    tr.innerHTML = `
+      <td class="country">${row.country}</td>
+      <td>${row.month}</td>
+      <td class="num ${cls}">${rateDisplay}</td>
+      <td class="freq">${row.freq}</td>
+      <td class="notes">${row.notes}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById("rowCount").textContent = data.length + " rows";
+}
+
+// ============================================================
+// POPULATE FILTERS
+// ============================================================
+function populateFilters() {
+  const countries = [...new Set(g20InflationData.map(r => r.country))].sort();
+  const months    = [...new Set(g20InflationData.map(r => r.month))].sort();
+  const cSel = document.getElementById("filterCountry");
+  const mSel = document.getElementById("filterMonth");
+  countries.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; cSel.appendChild(o); });
+  months.forEach(m => { const o = document.createElement("option"); o.value = m; o.textContent = m; mSel.appendChild(o); });
+}
+
+// ============================================================
+// FILTER LOGIC
+// ============================================================
+function applyFilters() {
+  const cVal = document.getElementById("filterCountry").value;
+  const mVal = document.getElementById("filterMonth").value;
+  const sVal = document.getElementById("searchBox").value.toLowerCase();
+  const filtered = g20InflationData.filter(r => {
+    if (cVal && r.country !== cVal) return false;
+    if (mVal && r.month !== mVal) return false;
+    if (sVal && !r.notes.toLowerCase().includes(sVal) && !r.country.toLowerCase().includes(sVal)) return false;
+    return true;
+  });
+  buildTable(filtered);
+}
+
+document.getElementById("filterCountry").addEventListener("change", applyFilters);
+document.getElementById("filterMonth").addEventListener("change", applyFilters);
+document.getElementById("searchBox").addEventListener("input", applyFilters);
+
+// Init
+populateFilters();
+buildTable(g20InflationData);
+</script>
+</body>
+</html>
